@@ -2,19 +2,54 @@
   "name": "@open-coo/dsh-outbox",
   "version": "0.1.0",
   "description": "Outgoing messages for DeepSeek Harness agents that survive crashes, never go out twice, and keep quiet at night",
+  "homepage": "https://github.com/JoreyYan/dsh-durable-work/tree/main/packages/outbox#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JoreyYan/dsh-durable-work.git",
+    "directory": "packages/outbox"
+  },
   "type": "module",
   "main": "index.js",
   "types": "index.d.ts",
   "exports": {
-    ".": { "types": "./index.d.ts", "default": "./index.js" },
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
     "./store": "./store.js",
     "./package.json": "./package.json"
   },
-  "files": ["index.js", "index.d.ts", "store.js", "owner.js", "quiet.js", "cordis.patch.yml"],
-  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
-  "engines": { "node": ">=24.9.0", "dsh": ">=0.2.2-rc.5 <0.3.0" },
-  "peerDependencies": { "@deepseek-ai/cordis": "^4.1.0" },
-  "dependencies": { "@deepseek-ai/schemastery": "^3.19.0" },
-  "keywords": ["dsh-plugin", "dsh", "deepseek-harness", "agent", "outbox", "notifications", "durable"],
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "store.js",
+    "owner.js",
+    "quiet.js",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.1.0"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.19.0"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "agent",
+    "outbox",
+    "notifications",
+    "durable"
+  ],
   "license": "MIT"
 }
