@@ -8,6 +8,12 @@ Three plugins that make [DeepSeek Harness](https://github.com/deepseek-ai/deepse
 
 *Real output of `npm run demo`, paced for reading. The host, the crashes and the faults are real. Only the model is scripted, so it needs no API key.*
 
+## Where this comes from
+
+[SmartonEPower](https://www.soaipower.com) makes magnetic components for power electronics. Since September 2026, its COO has been an AI. Every hour it goes through everything in flight, decides for itself what to push, hands out work and chases it. It also **upgrades itself**: in one week it wrote and shipped 20 changes on its own, 12 of them to its own code. Four failed their health check and were rolled back automatically. [Here is how that works.](https://github.com/JoreyYan/open-coo#it-upgrades-itself)
+
+You can only leave an agent that much alone if it never guesses whether something it did went through. These plugins are that part, rewritten for any DSH agent.
+
 ## The problem
 
 Your agent calls `create_order`. The connection drops. Was the order placed?
@@ -83,7 +89,7 @@ That is all. [`examples/desk`](examples/desk/desk.js) shows all three plugins to
 
 New. Tested with DSH 0.2.2-rc.5 and 0.2.3-alpha.4. Nearly all of the 51 tests run on a real host, and some of them kill it with `kill -9`. DSH itself is a developer preview and still changes; so may this.
 
-The ideas come from [open-coo](https://github.com/JoreyYan/open-coo), where an AI runs the daily operations of a manufacturing company. This is a rewrite of that part as plugins, with nothing specific to a company left in it.
+It is a fresh rewrite of what runs in [open-coo](https://github.com/JoreyYan/open-coo). Our own production has not moved to it yet.
 
 ## License
 

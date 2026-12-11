@@ -8,6 +8,12 @@
 
 *这是 `npm run demo` 的真实输出，为了方便阅读放慢了。宿主、崩溃和故障都是真的，只有模型是写好的脚本，所以不需要 API key。*
 
+## 来自哪里
+
+[智子赋能（SmartonEPower）](https://www.soaipower.com)做电源里的磁性元件。从 2026 年 9 月起，公司的 COO 是一个 AI。它每个整点把全公司在办的事过一遍，自己决定推哪件、派给谁、怎么催。它还会**自己给自己升级**：一个星期里自己写、自己上线了 20 个修改，其中 12 个改的是它自己的代码；4 个健康检查没过，自动退回。[它是怎么做到的](https://github.com/JoreyYan/open-coo/blob/main/README.zh-CN.md#它自己给自己升级)
+
+敢这样放手，前提是它从不瞎猜"刚才那件事到底办成没有"。这三个插件就是其中负责这件事的部分，重写成任何 dsh agent 都能用的样子。
+
 ## 要解决的问题
 
 agent 调用 `create_order`，这时连接断了。单子到底下了没有？
@@ -83,7 +89,7 @@ export function apply(ctx) {
 
 刚写出来。在 dsh 0.2.2-rc.5 和 0.2.3-alpha.4 上测过。共 51 项测试，几乎都跑在真实的宿主上，其中几项会直接 `kill -9`。dsh 本身还是开发者预览版，会有变动，这里也会跟着变。
 
-思路来自 [open-coo](https://github.com/JoreyYan/open-coo)：一家制造企业用 AI 管日常运营。这里是把其中这一部分重写成插件，不带任何公司特有的东西。
+这是照着 [open-coo](https://github.com/JoreyYan/open-coo) 里的做法重写的，我们自己的生产还没换过来。
 
 ## 许可证
 
