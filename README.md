@@ -12,7 +12,7 @@ Three plugins that make [DeepSeek Harness](https://github.com/deepseek-ai/deepse
 
 Your agent calls `create_order`. The connection drops. Was the order placed?
 
-DSH records that the call went out, and tells the model that the outcome is unknown. That is as far as a harness can go. Its [own docs](https://github.com/deepseek-ai/deepseek-harness/blob/main/packages/session/session-checkpoint-policy/README.md) call it "durable execution intent, not exactly-once effects". The rest is up to the model: maybe it checks, maybe it just tries again.
+DSH records that the call went out, and tells the model that the outcome is unknown. That is as far as a harness can go. Its [own docs](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-checkpoint-policy/README.md) call it "durable execution intent, not exactly-once effects". The rest is up to the model: maybe it checks, maybe it just tries again.
 
 These plugins take that decision away from the model.
 
@@ -76,7 +76,7 @@ That is all. [`examples/desk`](examples/desk/desk.js) shows all three plugins to
 ## What they don't do
 
 - **They don't make an unsafe write safe by magic.** Somebody has to know whether the write landed. Without a check, an unknown write waits until a person settles it with `/effects`.
-- **They don't connect chat apps.** For Feishu/Lark and QQ, DSH has its own experimental [`dsh-im`](https://github.com/deepseek-ai/deepseek-harness/tree/main/packages/experimental/im), with a durable inbox and send receipts. If chat is all you need, use that for coming and going, and add `dsh-effects` for the writes. The queue and the outbox are for everything else that reaches an agent: webhooks, mail, timers, your own systems.
+- **They don't connect chat apps.** For Feishu/Lark and QQ, DSH has its own experimental [`dsh-im`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/experimental/im), with a durable inbox and send receipts. If chat is all you need, use that for coming and going, and add `dsh-effects` for the writes. The queue and the outbox are for everything else that reaches an agent: webhooks, mail, timers, your own systems.
 - **They don't spread over several machines.** Run one host per database.
 
 ## Status

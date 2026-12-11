@@ -12,7 +12,7 @@
 
 agent 调用 `create_order`，这时连接断了。单子到底下了没有？
 
-dsh 会记下"这次调用发出去了"，并告诉模型结果不明。框架能做的到此为止，[官方文档](https://github.com/deepseek-ai/deepseek-harness/blob/main/packages/session/session-checkpoint-policy/README.zh.md)也写得很清楚：它保证的是"执行意图不丢"，不保证"只执行一次"。剩下的全看模型：也许它会去查，也许它直接再下一次。
+dsh 会记下"这次调用发出去了"，并告诉模型结果不明。框架能做的到此为止，[官方文档](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-checkpoint-policy/README.zh.md)也写得很清楚：它保证的是"执行意图不丢"，不保证"只执行一次"。剩下的全看模型：也许它会去查，也许它直接再下一次。
 
 这三个插件不让模型来赌。
 
@@ -76,7 +76,7 @@ export function apply(ctx) {
 ## 它们不做什么
 
 - **不会凭空让写入变安全。** 总得有办法知道写没写成。没有提供查法的写入，结果不明时会一直等，直到有人用 `/effects` 命令处理。
-- **不负责接聊天软件。** 飞书和 QQ 可以用 dsh 官方的实验包 [`dsh-im`](https://github.com/deepseek-ai/deepseek-harness/tree/main/packages/experimental/im)，它自带收件存盘和发送回执。只做聊天的话，收发用它，写入再加 `dsh-effects`。这里的队列和投递管的是其他来源：webhook、邮件、定时任务、你自己的系统。
+- **不负责接聊天软件。** 飞书和 QQ 可以用 dsh 官方的实验包 [`dsh-im`](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/experimental/im)，它自带收件存盘和发送回执。只做聊天的话，收发用它，写入再加 `dsh-effects`。这里的队列和投递管的是其他来源：webhook、邮件、定时任务、你自己的系统。
 - **不支持多台机器分摊。** 一个数据库只跑一个宿主。
 
 ## 现状
