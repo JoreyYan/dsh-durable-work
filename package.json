@@ -62,6 +62,7 @@
   "description": "Durable work for DeepSeek Harness agents",
   "license": "MIT",
   "scripts": {
-    "test": "node --test \"packages/*/test/*.test.js\" \"test/*.test.js\""
+    "test": "node --test \"packages/*/test/*.test.js\" \"test/*.test.js\"",
+    "demo": "node examples/desk/demo.js"
   }
 }

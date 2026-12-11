@@ -1,0 +1,6 @@
+{
+  "name": "example-desk",
+  "private": true,
+  "type": "module",
+  "scripts": { "demo": "node demo.js" }
+}

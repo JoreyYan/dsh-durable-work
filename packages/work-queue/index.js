@@ -20,7 +20,7 @@ export const Config = z.object({
   agent: z.object({
     provider: z.string(), model: z.string(), reasoningEffort: z.string(), maxTokens: z.natural(),
     cwd: z.string().description('Working directory of the conversations. Defaults to the DSH home.'),
-  }).default({}).description('Which model works on the jobs.'),
+  }).default({}).description('Which model works on the jobs. Defaults to the model chosen in DSH.'),
   leaseMs: z.natural().min(1_000).default(60_000).description('A job not renewed for this long is considered stalled and runs again.'),
   pollMs: z.natural().min(20).default(1_000).description('How often due jobs are looked for.'),
   turnTimeoutMs: z.natural().min(1_000).default(600_000).description('Time limit of one attempt.'),
@@ -208,7 +208,8 @@ export class WorkQueue extends Service {
     const live = this._host.agents.get(job.sessionId)
     if (live) return live
     const { cwd = this._home, ...model } = this._config.agent
-    const options = { agentOptions: Object.fromEntries(Object.entries(model).filter(([, v]) => v !== undefined)), meta: { cwd } }
+    const chosen = Object.fromEntries(Object.entries(model).filter(([, v]) => v !== undefined))
+    const options = { agentOptions: chosen.model ? chosen : { ...this._host.get('agentDefaultModel')?.currentSelection(), ...chosen }, meta: { cwd } }
     for (const composer of this._composers) {
       const more = await composer(job) ?? {}
       Object.assign(options, more, { agentOptions: { ...options.agentOptions, ...more.agentOptions }, meta: { ...options.meta, ...more.meta } })

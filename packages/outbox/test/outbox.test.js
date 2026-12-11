@@ -59,7 +59,7 @@ test('a message waits for its channel', async t => {
 })
 
 test('a message that certainly did not go out is tried again, and later ones wait their turn', async t => {
-  const { outbox } = await host(t), service = chat(['before', 'before'])
+  const { outbox } = await host(t), service = chat(['before'])
   outbox.channel('chat', service)
   outbox.send(note('one'))
   const { message } = outbox.send(note('two'))

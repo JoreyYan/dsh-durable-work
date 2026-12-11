@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fork } from 'node:child_process'
 import { join } from 'node:path'
+import { HarnessError } from '@deepseek-ai/dsh-llm'
 import { testHost, tempHome, tool, ask, callInOrder, until, packageUrl } from '../../../testkit/test-host.js'
 
 /** An order system whose replies can get lost after (or before) the order was saved. */
@@ -126,19 +127,17 @@ test('"not found" right after the call is not trusted yet: the write may still l
   await until(() => receipts.store.list('landed').length)
 })
 
-test('a call whose body never ran is not held against the next one', async t => {
-  const { ctx, system } = await host(t, {
-    verified: false, script: callInOrder(['create_order', { no: 'A' }], ['create_order', { no: 'A' }]),
-    setup(ctx) {
-      let first = true
-      ctx.on('tools/execute', async (exec, next) => {
-        if (exec.name !== 'create_order' || !first) return next()
-        first = false
-        return { isError: true, content: [{ type: 'text', text: 'Error: nope' }], error: { message: 'nope', info: { name: 'E', code: 'EFFECT_NOT_STARTED' } } }
-      })
-    },
-  })
-  assert.match(await ask(ctx, 'go'), /nope.*"saved":true/)
+test('a tool that reports it never started is not held against the next call', async t => {
+  const system = orderSystem()
+  const create = system.create
+  let first = true
+  system.create = async args => {
+    if (!first) return create(args)
+    first = false
+    throw new HarnessError('no connection', 'EFFECT_NOT_STARTED')
+  }
+  const { ctx } = await host(t, { system, verified: false, script: callInOrder(['create_order', { no: 'A' }], ['create_order', { no: 'A' }]) })
+  assert.match(await ask(ctx, 'go'), /no connection.*"saved":true/)
   assert.equal(system.writes, 1)
 })
 
