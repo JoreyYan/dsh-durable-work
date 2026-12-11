@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { fork } from 'node:child_process'
 import { join } from 'node:path'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
+import { ReceiptStore } from '../store.js'
 import { testHost, tempHome, tool, ask, callInOrder, until, packageUrl } from '../../../testkit/test-host.js'
 
 /** An order system whose replies can get lost after (or before) the order was saved. */
@@ -46,6 +47,8 @@ test('a write that succeeds leaves a landed receipt', async t => {
   const [receipt] = receipts.store.list('landed')
   assert.equal(receipt.tool, 'create_order')
   assert.deepEqual(receipt.value, { no: 'A', saved: true })
+  // The agent has read the result and gone on, so it will not be handed over again after a restart.
+  assert.equal(receipts.store.db.prepare('SELECT told FROM receipts').get().told, 1)
 })
 
 test('a tool that is not listed leaves no receipt', async t => {
@@ -141,21 +144,56 @@ test('a tool that reports it never started is not held against the next call', a
   assert.equal(system.writes, 1)
 })
 
-test('inside one scope the same write happens once, and the first result is returned again', async t => {
-  const { ctx, system } = await host(t, {
-    script: callInOrder(['create_order', { no: 'A' }]),
-    setup(ctx) { ctx.inject(['effectReceipts'], sub => { sub.effectReceipts.scope(() => 'job-1') }) },
-  })
-  assert.equal(await ask(ctx, 'go'), '{"no":"A","saved":true}')
-  assert.equal(await ask(ctx, 'go again'), '{"no":"A","saved":true}')
-  assert.equal(system.writes, 1)
+test('the same call again, once the agent knows how the first went, is a new write', async t => {
+  const { ctx, system } = await host(t, { script: callInOrder(['create_order', { no: 'A' }], ['create_order', { no: 'A' }]) })
+  await ask(ctx, 'go')
+  assert.equal(system.writes, 2)
 })
 
-test('without a scope the same arguments are a new write', async t => {
-  const { ctx, system } = await host(t, { script: callInOrder(['create_order', { no: 'A' }]) })
-  await ask(ctx, 'go')
-  await ask(ctx, 'go again')
+test('a write that landed while nobody was looking is not done again when the agent asks for it again', async t => {
+  const system = orderSystem()
+  let reachable = false, note
+  const check = system.check
+  system.check = async write => reachable ? check(write) : null
+  system.fault = 'after'
+  const { ctx } = await host(t, {
+    system,
+    script: rows => {
+      const answers = rows.filter(r => r.role === 'tool').map(r => r.text)
+      note ??= rows.find(r => r.role === 'user' && r.text.includes('[dsh-effects]'))?.text
+      if (answers.length === 1) reachable = true
+      return answers.length < 3 ? { tool: 'create_order', args: { no: 'A' } } : { text: answers.join(' | ') }
+    },
+  })
+  // Lost reply, then the result of that first call, and only then, because it insists, a second order.
+  assert.match(await ask(ctx, 'go'), /not known.*"saved":true.*"saved":true/)
+  assert.match(note, /was not sent.*had landed after all.*If another one is wanted, call again/)
   assert.equal(system.writes, 2)
+})
+
+test('the same call in another conversation is a new write', async t => {
+  const system = orderSystem()
+  let reachable = false
+  const check = system.check
+  system.check = async write => reachable ? check(write) : null
+  system.fault = 'after'
+  const { ctx } = await host(t, { system, script: callInOrder(['create_order', { no: 'A' }]) })
+  await ask(ctx, 'go')
+  reachable = true
+  await ask(ctx, 'go')
+  assert.equal(system.writes, 2)
+})
+
+test('the same call is refused while the first is still running', t => {
+  const store = new ReceiptStore(':memory:')
+  t.after(() => store.close())
+  const write = { tool: 'x', group: 'x', args: { a: 1, b: 2 }, sessionId: 's' }
+  const { go } = store.begin(write)
+  assert.equal(store.begin({ ...write, args: { b: 2, a: 1 } }).busy.id, go.id)
+  assert.ok(store.begin({ ...write, args: { a: 2 } }).go)
+  store.landed(go.id, 1)
+  assert.equal(store.begin(write).landed.id, go.id)
+  assert.ok(store.begin({ ...write, answered: new Set([go.id]) }).go)
 })
 
 test('a tool can use its receipt id as an idempotency key', async t => {

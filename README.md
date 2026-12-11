@@ -81,7 +81,7 @@ That is all. [`examples/desk`](examples/desk/desk.js) shows all three plugins to
 
 ## Status
 
-New. Tested with DSH 0.2.2-rc.5 and 0.2.3-alpha.4. Nearly all of the 49 tests run on a real host, and some of them kill it with `kill -9`. DSH itself is a developer preview and still changes; so may this.
+New. Tested with DSH 0.2.2-rc.5 and 0.2.3-alpha.4. Nearly all of the 51 tests run on a real host, and some of them kill it with `kill -9`. DSH itself is a developer preview and still changes; so may this.
 
 The ideas come from [open-coo](https://github.com/JoreyYan/open-coo), where an AI runs the daily operations of a manufacturing company. This is a rewrite of that part as plugins, with nothing specific to a company left in it.
 

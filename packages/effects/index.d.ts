@@ -21,7 +21,6 @@ export interface WriteRule {
   tool: string
   group?: string
   key?: string[]
-  identity?: 'auto' | 'call' | 'args'
   errorMeans?: 'unknown' | 'not-written'
   notWritten?: string[]
 }
@@ -39,8 +38,6 @@ export declare class EffectReceipts extends Service {
   constructor(ctx: Context, config?: Config)
   /** Register how to find out whether a write landed. The check must only read. */
   verify(tool: string, check: (write: { id: string, args: any, signal: AbortSignal }) => Promise<Verdict>): () => void
-  /** Tell which piece of work a call belongs to. Inside one scope the same write happens at most once. */
-  scope(scopeOf: (exec: any) => string | undefined): () => void
   /** The receipt id of a running call: pass it to your API as the idempotency key. */
   idOf(exec: { token: unknown }): string | undefined
   unknown(): Receipt[]

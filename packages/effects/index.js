@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { ReceiptStore, canonical, digest } from './store.js'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { ReceiptStore, canonical } from './store.js'
 
 export const name = 'dsh-effects'
 export const inject = ['tools']
@@ -16,7 +17,6 @@ const Rule = z.object({
   tool: z.string().required().description('Tool name; `*` matches any run of characters.'),
   group: z.string().description('Writes in one group wait for each other. Defaults to the tool name.'),
   key: z.array(String).description('Argument names that identify the record being written. Writes to different records do not wait for each other.'),
-  identity: z.union(['auto', 'call', 'args']).default('auto').description('What counts as the same write. `auto`: the same arguments inside one queued job, otherwise each call.'),
   errorMeans: z.union(['unknown', 'not-written']).default('unknown').description('Whether an error from this tool proves that nothing was written.'),
   notWritten: z.array(String).default([]).description('Error codes that prove nothing was written.'),
 })
@@ -54,17 +54,30 @@ export class EffectReceipts extends Service {
       .map(rule => ({ ...rule, matches: matcher(rule.tool) }))
     this.store = new ReceiptStore(this._config.path || defaultPath('effects.sqlite'))
     this._verifiers = []
-    this._scopes = []
     this._ids = new WeakMap()
+    this._answered = new Map()
     this._checking = new Map()
     this._emit = receipt => ctx.emit('effect-receipts/settled', receipt)
     this.store.prune(this._config.keepDays * 86_400_000)
 
     ctx.on('tools/execute', (exec, next) => this._around(exec, next))
+    ctx.on('agent/pre-step', async ({ agent }, next) => {
+      // Results returned before this step are in the session log once the step may begin: a crash cannot lose them now.
+      const answered = this._answered.get(agent.session.id)
+      const ids = answered ? [...answered] : []
+      const decision = await next()
+      if (ids.length) {
+        this.store.told(ids)
+        for (const id of ids) answered.delete(id)
+        if (!answered.size) this._answered.delete(agent.session.id)
+      }
+      return decision
+    })
     const timer = setInterval(() => this.reconcile().catch(error => ctx.get('logger')?.warn?.(`dsh-effects: ${error.stack ?? error}`)), this._config.verifyEveryMs)
     ctx.effect(() => async () => {
       clearInterval(timer)
       await Promise.allSettled(this._checking.values())
+      this.store.told([...this._answered.values()].flatMap(ids => [...ids]))
       this.store.close()
     }, 'dsh-effects')
     ctx.inject(['commands'], sub => this._registerCommand(sub))
@@ -80,15 +93,6 @@ export class EffectReceipts extends Service {
     return this.ctx.effect(() => {
       this._verifiers.push(entry)
       return () => { this._verifiers.splice(this._verifiers.indexOf(entry), 1) }
-    })
-  }
-
-  /** Tell which piece of work a call belongs to. Inside one scope, the same write happens at most once.
-   * @param {(exec: object) => string|undefined} scopeOf */
-  scope(scopeOf) {
-    return this.ctx.effect(() => {
-      this._scopes.push(scopeOf)
-      return () => { this._scopes.splice(this._scopes.indexOf(scopeOf), 1) }
     })
   }
 
@@ -146,12 +150,8 @@ export class EffectReceipts extends Service {
     const rule = this._rules.find(r => r.matches(exec.name))
     if (!rule) return next()
     const sessionId = exec.agent?.session?.id
-    let scope
-    for (const scopeOf of this._scopes) if ((scope = scopeOf(exec)) !== undefined) break
-    const sameArgs = rule.identity === 'args' || (rule.identity === 'auto' && scope !== undefined)
-    const id = sameArgs ? digest('args', scope ?? sessionId, exec.name, exec.arguments) : digest('call', sessionId, exec.callId)
     const picked = rule.key?.map(k => exec.arguments?.[k])
-    const write = { id, tool: exec.name, group: rule.group ?? exec.name, args: exec.arguments, sessionId,
+    const write = { tool: exec.name, group: rule.group ?? exec.name, args: exec.arguments, sessionId, answered: this._answered.get(sessionId),
       key: picked?.length && picked.every(v => v !== undefined && v !== null) ? canonical(picked) : null }
 
     let start = this.store.begin(write)
@@ -161,12 +161,13 @@ export class EffectReceipts extends Service {
       if (exec.signal.aborted) return failed('ABORTED_BEFORE_DISPATCH', 'tool call aborted before dispatch')
       start = this.store.begin(write)
     }
-    if (start.replay) return this._landedResult(start.replay)
-    if (start.busy) return failed('EFFECT_IN_PROGRESS', `The same ${exec.name} call is already running. It was not sent again; wait for its result.`)
+    if (start.landed) return this._landedResult(start.landed, { earlier: true })
+    if (start.busy) return failed('EFFECT_IN_PROGRESS', `The same ${exec.name} call is still running, so it was not sent again. Wait for its result; if another one is wanted, call again after that.`)
     if (start.blocked) return failed('EFFECT_UNKNOWN',
       `This ${exec.name} call was NOT sent. Earlier writes have an unknown outcome and are being verified: ${start.blocked.map(brief).join('; ')}. `
       + 'Do not retry in a loop and do not report this write as done. Reading is still allowed; tell the user it is not written yet.')
 
+    const { id } = start.go
     this._ids.set(exec.token, id)
     let result
     try { result = await next() }
@@ -175,7 +176,7 @@ export class EffectReceipts extends Service {
       throw error
     }
     if (!result.isError) {
-      this.store.landed(id, result.value)
+      this._answer(this.store.landed(id, result.value))
       return result
     }
     const code = result.error?.info?.code
@@ -191,10 +192,22 @@ export class EffectReceipts extends Service {
       : failed('EFFECT_UNKNOWN', `${text}. It is not known whether this write landed; it is being verified. Do not repeat it and do not report it as done or as failed.`)
   }
 
-  _landedResult(receipt) {
-    // A replayed value goes through the tool's own output schema again, so it reads like the original result.
-    if (receipt.value !== undefined) return { isError: false, value: receipt.value, content: [] }
-    return failed('EFFECT_LANDED', `${brief(receipt)} already landed. It was not sent again. Treat it as done.`)
+  /** Remember that the agent is being given this result. Until that is on disk, a crash would make it ask again. */
+  _answer({ id, sessionId }) {
+    if (!this._answered.has(sessionId)) this._answered.set(sessionId, new Set())
+    this._answered.get(sessionId).add(id)
+  }
+
+  /** The result of a write that landed although its own call could not say so. */
+  _landedResult(receipt, { earlier = false } = {}) {
+    this._answer(receipt)
+    const note = `This ${receipt.tool} call was not sent: the same call, made at ${new Date(receipt.createdAt).toISOString()}, had landed after all`
+    if (receipt.value === undefined) return failed('EFFECT_LANDED', `${earlier ? note : `${receipt.tool} landed after all`}. Treat it as done. If another one is wanted, call again.`)
+    // The value goes through the tool's own output schema and renderer, so it reads like the original result.
+    return { isError: false, value: receipt.value, content: [], ...earlier && { additionalContexts: [createUserMessage({
+      source: { kind: 'dsh-effects' },
+      content: [{ type: 'text', text: `[dsh-effects] ${note}, and the result above is its result. If another one is wanted, call again.` }],
+    })] } }
   }
 
   _registerCommand(ctx) {

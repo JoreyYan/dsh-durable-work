@@ -18,6 +18,8 @@ Before a listed tool runs, a receipt goes to disk. Then:
 | it did not land | The model is told it is safe to try again. |
 | it can't tell, or there is no check | Writes in the same group are held back, and the model is told not to repeat it or report it as done. Reading goes on. The check runs again in the background. |
 
+Suppose the background check then finds that the write did land, and the model makes the same call again, perhaps because the process died and it never heard back. The call is not sent. The model gets the result of the first one, and a note saying so. If it really wants another one, it can call again.
+
 ## Configuration
 
 A patch in your profile replaces the whole `config`:
@@ -40,7 +42,6 @@ A patch in your profile replaces the whole `config`:
 |---|---|---|
 | `group` | the tool's name | Writes in one group wait for each other. |
 | `key` | | Arguments that say which record is written. Other records don't wait. |
-| `identity` | `auto` | What counts as the same write, which is then done only once. `args`: the same arguments in one conversation. `call`: never. `auto`: the same arguments inside one [`dsh-work-queue`](../work-queue) job, so that a retried job does not repeat its writes. |
 | `errorMeans` | `unknown` | `not-written` if an error from this tool proves that nothing was written. |
 | `notWritten` | | Error codes that prove it. Your tool can also throw a `HarnessError` with the code `EFFECT_NOT_STARTED`. |
 
@@ -87,4 +88,4 @@ The event `effect-receipts/settled` tells you when an unknown write is settled, 
 ## Limits
 
 - A check that says "it did not land" too early can still lead to a second write. That is what `absentAfterMs` is for.
-- Calls made by subagents are covered, but do not share the identity of the job that started them.
+- Only the conversation that made a call gets its result handed over. In another conversation, the same call is a new write.

@@ -1,6 +1,6 @@
 /** Plays the model, so that the demo needs no key and always goes the same way. */
 export default rows => {
-  const at = rows.findLastIndex(r => r.role === 'user')
+  const at = rows.findLastIndex(r => r.role === 'user' && !r.text.startsWith('[dsh-effects]'))
   const said = rows[at].text
   const answer = rows.slice(at).findLast(r => r.role === 'tool')
   const [, qty, item] = rows.findLast(r => r.role === 'user' && /order \d+/i.test(r.text))?.text.match(/order (\d+) (\S+)/i) ?? []

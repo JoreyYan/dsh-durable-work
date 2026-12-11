@@ -44,6 +44,7 @@ export class WorkQueue extends Service {
     this._home = process.env.DSH_HOME || join(homedir(), '.dsh')
     this.store = new JobStore(this._config.path || join(this._home, 'work-queue.sqlite'))
     this._agents = new Map()
+    this._unloading = new Map()
     this._gates = new Set()
     this._handlers = new Set()
     this._composers = new Set()
@@ -61,11 +62,6 @@ export class WorkQueue extends Service {
       await Promise.allSettled([...this._agents.values()].map(entry => entry.handle?.dispose()))
       this.store.close()
     }, 'dsh-work-queue')
-    // Inside one job, dsh-effects performs the same write at most once, however often the job is retried.
-    ctx.inject(['effectReceipts'], sub => { sub.effectReceipts.scope(exec => {
-      const job = exec.agent && this.current(exec.agent.session.id)
-      return job && 'job:' + job.id
-    }) })
   }
 
   /** Take in one event. Returns after it is on disk, so the caller may acknowledge it.
@@ -205,6 +201,7 @@ export class WorkQueue extends Service {
   }
 
   async _agentFor(job) {
+    await this._unloading.get(job.sessionId)
     const loaded = this._agents.get(job.sessionId)
     if (loaded) { loaded.usedAt = Date.now(); return loaded.agent }
     // Somebody else on this host may have the conversation open, such as the Web UI.
@@ -229,7 +226,8 @@ export class WorkQueue extends Service {
     for (const [sessionId, entry] of this._agents) {
       if (Date.now() - entry.usedAt < this._config.idleMs || this.store.running(sessionId)) continue
       this._agents.delete(sessionId)
-      entry.handle.dispose().catch(error => this._warn('unloading a conversation', error))
+      this._unloading.set(sessionId, entry.handle.dispose().catch(error => this._warn('unloading a conversation', error))
+        .finally(() => this._unloading.delete(sessionId)))
     }
   }
 
