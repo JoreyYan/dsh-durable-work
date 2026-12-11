@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-work-queue
+      name: '@open-coo/dsh-work-queue'

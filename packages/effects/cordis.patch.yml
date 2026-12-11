@@ -1,0 +1,7 @@
+# Mounts the plugin with no tools covered yet. List your write tools in your own
+# profile patch (see the README); a patch replaces this row's whole config.
+- insert:
+    - id: dsh-effects
+      name: '@open-coo/dsh-effects'
+      config:
+        writes: []
