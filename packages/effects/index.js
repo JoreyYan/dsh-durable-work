@@ -58,11 +58,10 @@ export class EffectReceipts extends Service {
     this._ids = new WeakMap()
     this._checking = new Map()
     this._emit = receipt => ctx.emit('effect-receipts/settled', receipt)
-    this._log = ctx.get('logger')
     this.store.prune(this._config.keepDays * 86_400_000)
 
     ctx.on('tools/execute', (exec, next) => this._around(exec, next))
-    const timer = setInterval(() => void this.reconcile(), this._config.verifyEveryMs)
+    const timer = setInterval(() => this.reconcile().catch(error => ctx.get('logger')?.warn?.(`dsh-effects: ${error.stack ?? error}`)), this._config.verifyEveryMs)
     ctx.effect(() => async () => {
       clearInterval(timer)
       await Promise.allSettled(this._checking.values())

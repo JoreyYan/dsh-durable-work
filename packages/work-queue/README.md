@@ -68,5 +68,6 @@ With [`dsh-outbox`](../outbox), the answer can go straight back: add `reply: { c
 
 ## Limits
 
+- Whatever you accept, the agent acts on. Check who sent it before you call `accept()`.
 - Run one host per database.
 - A job counts as done when the agent has answered. Whether the answer is any good is another question.

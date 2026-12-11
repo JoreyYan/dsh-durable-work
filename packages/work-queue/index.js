@@ -133,7 +133,7 @@ export class WorkQueue extends Service {
         while (jobs.size < slots) {
           const job = this.store.claim(lane, this._config.leaseMs)
           if (!job) break
-          const running = this._run(job).finally(() => {
+          const running = this._run(job).catch(error => this._warn(`working on job ${job.id}`, error)).finally(() => {
             jobs.delete(running)
             this._announce()
             setImmediate(() => this._tick())
@@ -148,7 +148,10 @@ export class WorkQueue extends Service {
   async _run(job) {
     const { leaseMs, turnTimeoutMs, maxAttempts, retryMs } = this._config
     let agent, timeout
-    const beat = setInterval(() => { if (!this.store.renew(job.id, leaseMs)) agent?.cancel({ kind: 'user' }) }, leaseMs / 3)
+    const beat = setInterval(() => {
+      try { if (!this.store.renew(job.id, leaseMs)) agent?.cancel({ kind: 'user' }) }
+      catch (error) { this._warn(`renewing job ${job.id}`, error) }
+    }, leaseMs / 3)
     try {
       agent = await this._agentFor(job)
       let answer = this._answer(agent, job.messages)
@@ -239,7 +242,7 @@ export class WorkQueue extends Service {
           this.store.announced(job.id)
         } catch (error) { this._warn(`announcing job ${job.id}`, error) }
       }
-    })().finally(() => { this._announcing = null })
+    })().catch(error => this._warn('announcing jobs', error)).finally(() => { this._announcing = null })
   }
 
   _warn(doing, error) { this._host.get('logger')?.warn?.(`dsh-work-queue: ${doing}: ${error.stack ?? error}`) }
