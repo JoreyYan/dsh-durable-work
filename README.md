@@ -41,10 +41,10 @@ npm run demo
 
 ## Use it
 
-The packages are not on npm yet. Install them into your DSH profile from the checkout:
+Install a plugin into your DSH profile:
 
 ```sh
-dsh plugin --profile web add ./packages/effects
+dsh plugin --profile web add @open-coo/dsh-effects
 ```
 
 Then say which of your tools write something, in `$DSH_HOME/profiles/web/cordis.patch.yml`:

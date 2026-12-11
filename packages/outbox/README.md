@@ -2,6 +2,10 @@
 
 Outgoing messages for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) agents. Part of [dsh-durable-work](../../README.md).
 
+```sh
+dsh plugin --profile web add @open-coo/dsh-outbox
+```
+
 ```js
 import { NotSentError } from '@open-coo/dsh-outbox'
 

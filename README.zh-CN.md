@@ -41,10 +41,10 @@ npm run demo
 
 ## 用起来
 
-还没有发布到 npm，先从本地目录装进你的 dsh profile：
+把插件装进你的 dsh profile：
 
 ```sh
-dsh plugin --profile web add ./packages/effects
+dsh plugin --profile web add @open-coo/dsh-effects
 ```
 
 在 `$DSH_HOME/profiles/web/cordis.patch.yml` 里写明哪些工具会写东西：

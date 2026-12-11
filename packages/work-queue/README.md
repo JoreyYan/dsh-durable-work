@@ -2,6 +2,10 @@
 
 A durable inbox for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) agents. Part of [dsh-durable-work](../../README.md).
 
+```sh
+dsh plugin --profile web add @open-coo/dsh-work-queue
+```
+
 ```js
 export const inject = ['workQueue']
 

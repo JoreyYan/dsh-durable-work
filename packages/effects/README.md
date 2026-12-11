@@ -2,6 +2,10 @@
 
 Write receipts for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) tools. When a write's outcome is unknown, this plugin finds out what happened before anything is written again. Part of [dsh-durable-work](../../README.md).
 
+```sh
+dsh plugin --profile web add @open-coo/dsh-effects
+```
+
 ## What happens to a write
 
 Before a listed tool runs, a receipt goes to disk. Then:
